@@ -1,0 +1,23 @@
+# data and artifacts
+data/raw/**
+data/processed/**
+!data/**/.gitkeep
+outputs/**
+!outputs/.gitkeep
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.mcap
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# misc
+.DS_Store
+.env

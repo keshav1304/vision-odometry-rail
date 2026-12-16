@@ -1,0 +1,6 @@
+# Paths are relative to the repo root unless absolute.
+# Override any entry with an env var, e.g. RAILVO_OSDAR23=/Volumes/ext/osdar23
+osdar23: data/raw/osdar23
+railsem19: data/raw/railsem19
+processed: data/processed
+outputs: outputs
