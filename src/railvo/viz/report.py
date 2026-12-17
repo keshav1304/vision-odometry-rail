@@ -52,7 +52,9 @@ vegetation. The labels are partly machine-made, so they contain errors too.</p>
 <img src="network.png" alt="The network: image, encoder at four scales, decoder, class map">
 <p>Rails are thin but run through the whole picture, and SegFormer looks at fine detail and
 the whole scene together. The colorful pictures are its real internal signals for this image:
-similar colors mean the network sees similar things. We didn't compare it with other networks.</p>
+similar colors mean the network sees similar things.</p>
+<p>We also tested SAM3 and Mask R-CNN, but their accuracy was poor and they took very long to
+process an image. Of the SegFormer sizes we tested, MiT-B2 gave the best results.</p>
 
 <h3>How well it works</h3>
 <img src="training.png" alt="Validation score during training and test score per class">

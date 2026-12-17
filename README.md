@@ -35,7 +35,9 @@ Because rails are so rare, a mistake on a rail pixel counts five times as much a
 
 ![The network: image, encoder at four scales, decoder, class map](docs/images/network.png)
 
-Rails are thin but run through the whole picture, and SegFormer looks at fine detail and the whole scene together. The colorful pictures are its real internal signals for one image: similar colors mean the network sees similar things. It wasn't compared with other networks.
+Rails are thin but run through the whole picture, and SegFormer looks at fine detail and the whole scene together. The colorful pictures are its real internal signals for one image: similar colors mean the network sees similar things.
+
+SAM3 and Mask R-CNN were tested as well, but their accuracy was poor and they took very long to process an image. Other SegFormer sizes were also tested, and MiT-B2 gave the best results.
 
 ### How well it works
 
@@ -156,7 +158,7 @@ The pictures on this page show this project's results on a few example frames. T
 
 ## What's next
 
-The speed currently comes from matching the whole strip. The next step is to detect individual sleepers: first with classical peak detection, then with a small network trained on labels from SAM3, to see whether tracking them beats whole-strip matching. After that: fix the overshoot at stops, find the cause of the 1% offset, and test on more fast clips.
+The speed currently comes from matching the whole strip. The next step is to detect individual sleepers: first with classical peak detection, then with a small network trained on labels from SAM3 (made once, offline, so its speed doesn't matter there), to see whether tracking them beats whole-strip matching. After that: fix the overshoot at stops, find the cause of the 1% offset, and test on more fast clips.
 
 <details>
 <summary>Detailed checklist</summary>
