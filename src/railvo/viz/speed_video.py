@@ -258,3 +258,24 @@ def write_video(clip: Clip, result: Result, title: str, path: Path, fps: float |
         proc.stdin.close()
     if proc.returncode:
         raise RuntimeError(f"ffmpeg failed for {path}")
+
+
+def write_preview(video: Path, path: Path, start_s: float, length_s: float = 8.0) -> None:
+    """Part of a video as a small looping WebP, which GitHub shows inside a README."""
+    cap = cv2.VideoCapture(str(video))
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    cap.set(cv2.CAP_PROP_POS_FRAMES, round(start_s * fps))
+    frames = []
+    for _ in range(round(length_s * fps)):
+        ok, frame = cap.read()
+        if not ok:
+            break
+        small = cv2.resize(frame, (800, 450), interpolation=cv2.INTER_AREA)
+        frames.append(Image.fromarray(small[:, :, ::-1]))
+    cap.release()
+    if not frames:
+        raise RuntimeError(f"cannot read {video} at {start_s} s")
+    frames[0].save(
+        path, save_all=True, append_images=frames[1:], duration=round(1000 / fps), loop=0,
+        quality=55, method=4,
+    )  # fmt: skip

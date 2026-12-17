@@ -1,8 +1,4 @@
-"""Still figures for the speed results: the method, the result per clip and the effect of blur.
-
-With `photos=False` a figure shows class maps and contrast-normalized texture instead of camera
-images, so it can be committed without redistributing dataset images.
-"""
+"""Still figures for the speed results: the method, the result per clip and the effect of blur."""
 
 from pathlib import Path
 
@@ -17,8 +13,6 @@ from matplotlib.patches import ConnectionPatch
 
 from railvo.bev.strip import StripSpec, warp_strip
 from railvo.pipeline import Clip, Result
-from railvo.seg.classes import colorize_mask
-from railvo.tracking.correlate import texture
 from railvo.viz.speed_video import draw_camera, travelled_m
 
 BLUE, ORANGE = "#257de0", "#f47230"  # light-surface steps of a colorblind-checked palette
@@ -52,37 +46,20 @@ def plot_results(tables: dict[str, pd.DataFrame], path: Path) -> None:
     plt.close(fig)
 
 
-def strip_picture(clip: Clip, result: Result, i: int, photos: bool) -> np.ndarray:
-    """RGB top-down strip of frame i, brightened, or its gray texture."""
+def strip_picture(clip: Clip, result: Result, i: int) -> np.ndarray:
+    """RGB top-down strip of frame i, brightened."""
     p = result.poses[i]
     s = warp_strip(clip.load(i), clip.camera(p), p, StripSpec())
-    if not photos:
-        g = np.clip(128 + 55 * texture(s), 0, 255).astype(np.uint8)
-        return cv2.cvtColor(g, cv2.COLOR_GRAY2RGB)
     gain = float(np.clip(215 / max(np.percentile(s[:, 80:200], 98), 1), 1, 2.5))
     return cv2.convertScaleAbs(cv2.cvtColor(s, cv2.COLOR_BGR2RGB), alpha=gain)
 
 
-def plot_method(
-    clip: Clip,
-    result: Result,
-    masks: np.ndarray,
-    i: int,
-    path: Path,
-    class_map: np.ndarray | None = None,
-) -> None:
-    """The five steps on frames i - 1 and i of one clip.
-
-    Give `class_map` (class ids for frame i) to draw it in place of the camera image.
-    """
-    photos = class_map is None
+def plot_method(clip: Clip, result: Result, masks: np.ndarray, i: int, path: Path) -> None:
+    """The five steps on frames i - 1 and i of one clip."""
     spec = StripSpec()
     shift, est, odo = result.shifts[i], result.estimates[i], travelled_m(clip, result)
     assert shift is not None and est is not None and est.used_m is not None
-    pose = result.poses[i]
-    img = clip.load(i) if photos else colorize_mask(class_map)
-    if not photos:
-        img = cv2.resize(img, (clip.width, clip.height), interpolation=cv2.INTER_NEAREST)
+    pose, img = result.poses[i], clip.load(i)
     fig = plt.figure(figsize=(16, 8.6))
     gs = fig.add_gridspec(
         2, 4, width_ratios=[2.6, 0.6, 0.6, 2.0], wspace=0.28, hspace=0.42,
@@ -93,8 +70,7 @@ def plot_method(
     size = (1200, round(1200 * clip.height / clip.width))
     view = cv2.cvtColor(cv2.resize(img, size, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)
     m = cv2.resize(masks[i].astype(np.uint8), size, interpolation=cv2.INTER_NEAREST) > 0
-    if photos:
-        view[m] = (0.25 * view[m] + 0.75 * np.array([51, 140, 237])).astype(np.uint8)
+    view[m] = (0.25 * view[m] + 0.75 * np.array([51, 140, 237])).astype(np.uint8)
     ax.imshow(view)
     ax.set_title("1. A neural network finds the rails")
     ax.axis("off")
@@ -107,7 +83,7 @@ def plot_method(
     axes = []
     for k, j in enumerate((i - 1, i)):
         ax = fig.add_subplot(gs[:, 1 + k])
-        ax.imshow(strip_picture(clip, result, j, photos), aspect="auto")
+        ax.imshow(strip_picture(clip, result, j), aspect="auto")
         ax.set_xlabel("0.1 s earlier" if k == 0 else "now", color=INK)
         ax.set_xticks([])
         ax.set_yticks([])

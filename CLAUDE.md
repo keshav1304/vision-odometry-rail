@@ -3,7 +3,7 @@
 Guidance for working in this repo. Project overview and progress checklist: [README.md](README.md).
 
 ## Ground rules
-- **Never commit data or checkpoints.** `data/` and `outputs/` are git-ignored. RailSem19 must not be redistributed, so it also can't go into a public demo asset bundle (showing our own model's predictions is fine).
+- **Never commit data or checkpoints.** `data/` and `outputs/` are git-ignored. RailSem19 must not be redistributed, so it also can't go into a public demo asset bundle (showing our own model's results on a few example images is fine).
 - When a README checklist item is finished and verified, tick it off in the same change.
 
 ## Environment
@@ -35,8 +35,8 @@ uv run ruff check . && uv run ruff format .
   - Images are `<frame>_<unix_ts>.png` at **10 Hz**, 4112×2504 (some scenes are 5472 px wide at ~4.5 Hz). Scenes 1–30 have ground-truth poses; 31–50 are the test split without them.
   - It provides lens intrinsics but **no camera height, tilt or LiDAR**. `railvo.bev.rail_pose` solves height and tilt from the rails in every frame.
   - There is no speed column: speed comes from the GNSS/IMU positions, averaged over 0.5 s.
-  - Non-commercial research use only, no redistribution. `outputs/speed/report.html` contains its images, so keep it local.
-  - `docs/images/` (used by the README) is redrawn with `scripts/run_speed.py --readme`. Those figures show class maps and texture, never dataset photos; keep it that way.
+  - Non-commercial research use only; cite it and don't redistribute the dataset.
+- **Pictures in the README** (`docs/images/`) are copied from the report by `scripts/run_speed.py --readme`. Showing our results on a few example frames is fine, with the credits in the README. RailSem19 asks to remove personal data first, so don't pick frames with people or cars up close.
 - **A rail mask gives rail centers, 1507 mm apart** (gauge 1435 + railhead 72), so use that for scale.
 - **The sleepers lie about 0.18 m below the rail tops** (`TRACKBED_DROP_M`). Scale comes from the rails but motion is measured on the sleepers; ignoring the difference makes speeds read 5% low.
 - The Kalman settings were chosen on scene 11. Don't tune on the other clips; they are the test.

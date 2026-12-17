@@ -4,13 +4,13 @@ Writes tables, figures, videos and a report:
 
 uv run python scripts/run_speed.py                 # everything
 uv run python scripts/run_speed.py --no-video      # numbers and figures only
-uv run python scripts/run_speed.py --readme        # also redraw docs/images/ (no photos in them)
+uv run python scripts/run_speed.py --readme        # also update docs/images/
 
-Output goes to <outputs>/speed/; open report.html there. It contains RAIL-BENCH images, so keep it
-local: the license does not allow redistributing them.
+Output goes to <outputs>/speed/; open report.html there.
 """
 
 import argparse
+import shutil
 from pathlib import Path
 
 import cv2
@@ -22,10 +22,24 @@ from railvo.paths import get_path
 from railvo.pipeline import estimate_speed, rail_masks, railbench_clip
 from railvo.seg.evaluate import load_checkpoint, predict
 from railvo.seg.railsem19 import normalize
-from railvo.viz.report import write_report
-from railvo.viz.seg_figures import plot_predictions, plot_training
-from railvo.viz.speed_figures import plot_high_speed, plot_method, plot_results, strip_picture
-from railvo.viz.speed_video import write_video
+from railvo.viz.report import HERO_SCENE, write_report
+from railvo.viz.seg_figures import (
+    plot_class_share,
+    plot_network,
+    plot_predictions,
+    plot_training,
+    write_split_view,
+)
+from railvo.viz.speed_figures import (
+    plot_high_speed,
+    plot_method,
+    plot_results,
+    strip_picture,
+)
+from railvo.viz.speed_video import write_preview, write_video
+
+# Where the 8 s previews for the README start: the most telling part of each clip.
+PREVIEW_START_S = {11: 5, 12: 8, 18: 8, 21: 10}
 
 
 def summary_row(title: str, t: pd.DataFrame) -> dict:
@@ -51,6 +65,16 @@ def class_map(clip, model, device, width: int, i: int) -> np.ndarray:
     return predict(model, normalize(small)[None].to(device))[0].cpu().numpy().astype(np.uint8)
 
 
+def update_readme_images(out: Path, videos: list[tuple[int, str, str]]) -> None:
+    """Copy the report's figures to docs/images/ and add a short preview of every video."""
+    docs = Path(__file__).resolve().parents[1] / "docs" / "images"
+    docs.mkdir(parents=True, exist_ok=True)
+    for f in (*out.glob("*.png"), out / "split_view.jpg"):
+        shutil.copy(f, docs / f.name)
+    for n, _, file in videos:
+        write_preview(out / file, docs / f"scene_{n}.webp", PREVIEW_START_S.get(n, 0))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", default="b2_full")
@@ -60,11 +84,6 @@ def main() -> None:
     a = ap.parse_args()
 
     out = get_path("outputs") / "speed"
-    folders = [(out, True)]  # (where figures go, may they show camera images?)
-    if a.readme:
-        docs = Path(__file__).resolve().parents[1] / "docs" / "images"
-        docs.mkdir(parents=True, exist_ok=True)
-        folders.append((docs, False))
     device = get_device()
     run = get_path("outputs") / "segformer" / a.run
     model, _ = load_checkpoint(run / "best.pt", device)
@@ -75,7 +94,7 @@ def main() -> None:
         clips.append((n, f"RAIL-BENCH scene {n}", railbench_clip(rb, d.name)))
 
     rows, tables, videos = [], {}, []
-    strips = {False: {}, True: {}}  # by "shows a camera image", then scene
+    strips = {}
     for n, title, clip in clips:
         folder = out / clip.name
         folder.mkdir(parents=True, exist_ok=True)
@@ -87,27 +106,30 @@ def main() -> None:
         print(pd.Series(rows[-1]).to_string(), "\n", flush=True)
         tables[title] = t
         if n == 11:
-            for where, photos in folders:
-                classes = None if photos else class_map(clip, model, device, a.width, 60)
-                plot_method(clip, res, masks, 60, where / "how_it_works.png", classes)
+            plot_method(clip, res, masks, 60, out / "how_it_works.png")
+            plot_network(model, clip.load(60), device, out / "network.png")
+        if n == HERO_SCENE:
+            classes = class_map(clip, model, device, a.width, 60)
+            write_split_view(clip.load(60), classes, out / "split_view.jpg")
         if n in (12, 18):
-            for _, photos in folders:
-                i = {12: 180, 18: 180}[n]
-                pic = strip_picture(clip, res, i, photos)[-600:]  # the nearest 6 m
-                strips[photos][n] = (pic, f"{clip.true_speed_mps[i] * 3.6:.0f} km/h")
+            pic = strip_picture(clip, res, 180)[-600:]  # the nearest 6 m
+            strips[n] = (pic, f"{clip.true_speed_mps[180] * 3.6:.0f} km/h")
         if not a.no_video:
             write_video(clip, res, title, out / f"{clip.name}.mp4")
         if (out / f"{clip.name}.mp4").exists():
             videos.append((n, title, f"{clip.name}.mp4"))
-    for where, photos in folders:
-        plot_results(tables, where / "results.png")
-        plot_high_speed(tables, strips[photos][12], strips[photos][18], where / "high_speed.png")
-        plot_training(run, where / "training.png")
-        plot_predictions(model, get_path("railsem19"), device, where / "predictions.png")
+    railsem19 = get_path("railsem19")
+    plot_results(tables, out / "results.png")
+    plot_high_speed(tables, strips[12], strips[18], out / "high_speed.png")
+    plot_training(run, out / "training.png")
+    plot_predictions(model, railsem19, device, out / "predictions.png")
+    plot_class_share(railsem19, out / "class_share.png")
     summary = pd.DataFrame(rows)
     summary.to_csv(out / "summary.csv", index=False)
     write_report(out, summary, tables, videos)
     print(f"wrote {out / 'report.html'}")
+    if a.readme:
+        update_readme_images(out, videos)
 
 
 if __name__ == "__main__":

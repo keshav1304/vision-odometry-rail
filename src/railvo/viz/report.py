@@ -17,6 +17,10 @@ SCENES = {
     21: "Straight past freight sidings, then a left curve and a stop at a road crossing.",
 }
 
+SEGFORMER = "https://arxiv.org/abs/2105.15203"
+RAILSEM19 = "https://www.wilddash.cc/railsem19"
+HERO_SCENE = 21  # the clip at the top of the page
+
 STYLE = """
 body{font:17px/1.55 system-ui,sans-serif;max-width:1320px;margin:40px auto;padding:0 20px;
 color:#191919;background:#fff}
@@ -24,6 +28,9 @@ img,video{width:100%;border-radius:6px;display:block} h1{margin-bottom:4px} h2{m
 h3{margin:28px 0 4px} p,ul{max-width:800px} .scroll{overflow-x:auto}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:28px 22px;margin-top:20px}
 .grid h3{margin:0} .grid p{margin:0 0 8px;color:#444;font-size:15px}
+.chart{max-width:800px}
+.hero p{font-size:17px;color:#191919} .hero>div{display:flex;flex-direction:column}
+.hero img,.hero video{margin-top:auto}
 @media(max-width:760px){.grid{grid-template-columns:1fr}}
 table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 td,th{padding:7px 10px;border-bottom:1px solid #e4e4e4;text-align:right;vertical-align:bottom}
@@ -31,64 +38,29 @@ td:first-child,th:first-child{text-align:left} th{color:#444;font-weight:600}
 """
 
 NETWORK = """
-<h2>The neural network that finds the rails</h2>
-<p>Everything after step 1 depends on knowing exactly where the two rails are. A neural network
-labels every pixel of the image with one of ten classes, and the speed measurement uses the
-<b>rail</b> pixels.</p>
+<h2 id="network">The neural network that finds the rails</h2>
+<p>Everything else builds on this step. The network is SegFormer with its mid-size encoder, MiT-B2.
+It gives every pixel one of ten classes, and the speed measurement uses the rail pixels.</p>
 
-<h3>The data: RailSem19</h3>
-<p>RailSem19 is a public research dataset of 8,500 images (1920&times;1080) seen from the front of
-trains and trams, with a class for every pixel. It covers main lines, stations, trams in city
-streets, level crossings, fog and dusk.</p>
-<ul>
-<li><b>Split:</b> 6,900 images for training, 800 for choosing the best version, and 800 for the
-final test. The split is made in blocks of 100 consecutive images, so near-identical neighbors
-don't end up on both sides.</li>
-<li><b>Classes:</b> the 19 original classes are merged into ten. Both kinds of rail become
-<i>rail</i>, while poles, cars, people, signs and fences become <i>other</i>. Keeping classes such
-as road and vegetation teaches the network what is <i>not</i> a rail.</li>
-<li><b>Rails are rare:</b> only about 3% of the labeled pixels are rail, against 24% vegetation and
-22% sky. Mistakes on rail pixels therefore count five times as much in training as mistakes on
-vegetation.</li>
-<li><b>The labels aren't perfect:</b> the pixel labels are partly made by other networks, so some of
-the measured error is error in the labels.</li>
-</ul>
+<h3>What it learned from: RailSem19</h3>
+<p>RailSem19 is a set of 8,500 labeled images taken from the front of trains and trams.</p>
+<img class="chart" src="class_share.png" alt="Share of pixels per class; rails cover about 3%">
+<p>Because rails are so rare, a mistake on a rail pixel counts five times as much as one on
+vegetation. The labels are partly machine-made, so they contain errors too.</p>
 
 <h3>Why SegFormer</h3>
-<ul>
-<li><b>It sees the whole scene.</b> Its transformer layers relate distant parts of the image, which
-helps to follow a long, thin rail to the horizon and tell it apart from curbs and cables.</li>
-<li><b>It keeps fine detail.</b> It combines features at four scales and answers at a quarter of the
-input resolution. Rails are only a few pixels wide in the distance.</li>
-<li><b>It works at other image sizes.</b> It has no fixed position encoding, so we can train at
-1024&times;576 and run at 1536&times;928 on the test videos.</li>
-<li><b>It is small enough.</b> We use the mid-size version, B2, with 27 million parameters.</li>
-</ul>
-<p>We chose it for these reasons, not from a comparison: no other network was trained.</p>
+<img src="network.png" alt="The network: image, encoder at four scales, decoder, class map">
+<p>Rails are thin but run through the whole picture, and SegFormer looks at fine detail and
+the whole scene together. The colorful pictures are its real internal signals for this image:
+similar colors mean the network sees similar things. We didn't compare it with other networks.</p>
 
-<h3>Fine-tuning</h3>
-<p>The encoder, which is most of the network, started from weights pretrained on ImageNet. The small
-part that turns its features into classes started from scratch, with a ten times higher learning
-rate. Both were then trained together on RailSem19.</p>
-<ul>
-<li><b>Length:</b> 20,000 steps of 8 images, about 23 passes over the data, in 97 minutes on one
-rented GPU (RTX PRO 4500).</li>
-<li><b>Settings:</b> AdamW optimizer, learning rate 0.00006 with a short warm-up and then a linear
-decrease, and weighted cross-entropy loss.</li>
-<li><b>Variation:</b> random zoom, crop, left-right flip, brightness, contrast and color, so that
-the network copes with other cameras and weather.</li>
-</ul>
+<h3>How well it works</h3>
 <img src="training.png" alt="Validation score during training and test score per class">
-<p>Most of the gain comes in the first 5,000 steps, and after 16,000 the score is flat, so longer
-training would not help. Overlap (IoU) is the shared area of prediction and label divided by their
-combined area.</p>
-<p>The rail score of 0.68 looks modest because a rail is so thin that one pixel of extra width costs
-a lot. What matters here is the position of the rail's center. On the train's own track, where the
-rails are at least 150 pixels apart, the network finds 99% of the rail points, and half of those are
-within 9 mm of the labeled position.</p>
-<img src="predictions.png" alt="Predicted classes for four test images">
-<p>What the network predicts for four test images: an overgrown station, a main line at dusk, a tram
-crossing and a foggy platform. The network never saw any RAIL-BENCH image during training.</p>
+<p>The score levels off after about 16,000 steps, so longer training wouldn't help. Rail scores only
+0.68 because one extra pixel of width costs a lot on something so thin. Its position, which is what
+we need, is accurate: the typical error is 9 mm on the train's own track close to the camera.</p>
+<img src="predictions.png" alt="Four test images, each next to its predicted classes">
+<p>Four test images the network never trained on, each with its prediction on the right.</p>
 """
 
 
@@ -158,24 +130,34 @@ def write_report(
         f'poster="{write_poster(out / file)}" src="{file}"></video></div>'
         for n, title, file in videos
     )
+    hero = next(file for n, _, file in videos if n == HERO_SCENE) if videos else ""
     rmse = [float(np.sqrt(((t.kf_mps - t.true_mps) ** 2).mean()) * 3.6) for t in tables.values()]
     (out / "report.html").write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><title>Train speed from one camera</title>
 <style>{STYLE}</style>
 <h1>Train speed from one camera</h1>
-<p>Speed measured from video alone and compared with the motion recorded by GPS and motion sensors.
-On four clips the typical error is {min(rmse):.2f} to {max(rmse):.2f} km/h.</p>
+<div class="grid hero">
+<div><p><b>We trained <a href="{SEGFORMER}">SegFormer (MiT-B2)</a> on
+<a href="{RAILSEM19}">RailSem19</a> to find the rails.</b> Camera image on the left, its output on
+the right. <a href="#network">More details</a></p>
+<img src="split_view.jpg" alt="Camera image next to the network's output"></div>
+<div><p><b>From the rails we measure speed, typically within {min(rmse):.2f} to {max(rmse):.2f}
+km/h.</b> Checked against GPS and motion sensors on four clips.
+<a href="#results">More details</a></p>
+<video controls autoplay loop muted playsinline src="{hero}"></video></div>
+</div>
 <h2>How it works</h2><img src="how_it_works.png" alt="The five steps of the method">
+{NETWORK}
 <h2>Videos</h2>
 <p>The yellow bars are painted on the track every 5 m and moved only by the distance we measured.
 If the speed is right, they stay glued to the same sleepers. If it is wrong, they slide. Their
 labels are meters from where the clip started, not from the train.</p>
 <div class="grid">{vids}</div>
-<h2>Results</h2><img src="results.png" alt="Measured and true speed over time for each clip">
+<h2 id="results">Results</h2>
+<img src="results.png" alt="Measured and true speed over time for each clip">
 <div class="scroll">{summary.to_html(index=False, border=0)}</div>
 <p>Typical error is the root mean square error over all frames. The filter was set up on scene 11
 only. One of its rules (the largest jump it accepts) was corrected after looking at scene 18, so
 scene 18 is not a fully independent test.</p>
 {high_speed_text(tables)}
-{NETWORK}
 </html>""")
