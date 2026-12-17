@@ -1,6 +1,6 @@
 # Training on a rented GPU
 
-Checklist for running SegFormer training on a rented Linux GPU (RunPod is shown; other providers work the same way). Only RailSem19 (about 5 GB) needs to travel. OSDaR23 stays on the Mac for evaluation.
+Checklist for running SegFormer training on a rented Linux GPU (RunPod is shown; other providers work the same way). Only RailSem19 (about 5 GB) needs to travel. RAIL-BENCH stays on the Mac for evaluation.
 
 > **RailSem19 license:** the images aren't anonymized and may not be shared. Copying them to a machine *you* rent is fine. Don't use peer-to-peer hosts (e.g. Vast.ai community machines), public buckets, or Kaggle/Hugging Face datasets.
 

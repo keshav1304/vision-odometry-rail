@@ -26,5 +26,12 @@ class ConfusionMatrix:
     def miou(self) -> float:
         return float(np.nanmean(self.iou()))
 
+    def precision_recall(self) -> tuple[np.ndarray, np.ndarray]:
+        m = self.mat.double()
+        tp = m.diag()
+        prec = torch.where(m.sum(0) > 0, tp / m.sum(0), torch.nan)
+        rec = torch.where(m.sum(1) > 0, tp / m.sum(1), torch.nan)
+        return prec.numpy(), rec.numpy()
+
     def pixel_acc(self) -> float:
         return float(self.mat.diag().sum() / self.mat.sum().clamp(min=1))

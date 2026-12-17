@@ -1,17 +1,16 @@
 import numpy as np
 
-from railvo.calib.geometry import Camera, invert_T, make_T, quat_xyzw_to_rot, transform
+from railvo.calib.geometry import (
+    Camera,
+    invert_T,
+    make_T,
+    transform,
+)
 
 
 def _rot_z(deg: float) -> np.ndarray:
     a = np.radians(deg)
     return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-
-
-def test_quat_identity_and_yaw():
-    assert np.allclose(quat_xyzw_to_rot([0, 0, 0, 1]), np.eye(3))
-    s = np.sin(np.radians(45))  # 90 deg about z
-    assert np.allclose(quat_xyzw_to_rot([0, 0, s, s]), _rot_z(90))
 
 
 def test_invert_roundtrip():

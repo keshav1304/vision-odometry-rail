@@ -78,7 +78,7 @@ def _segformer():
 def _paths():
     from railvo.paths import get_path
 
-    return ", ".join(f"{k}={get_path(k)}" for k in ("osdar23", "railsem19"))
+    return ", ".join(f"{k}={get_path(k)}" for k in ("railsem19", "railbench"))
 
 
 if __name__ == "__main__":

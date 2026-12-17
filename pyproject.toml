@@ -14,9 +14,8 @@ dependencies = [
     "tqdm>=4.66",
     "pillow>=10.4",
     "torch>=2.5",
-    "torchvision>=0.20",
     "transformers>=4.46",
-    "accelerate>=1.0",
+    "pyarrow>=26.0.1",
 ]
 
 [dependency-groups]

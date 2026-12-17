@@ -2,8 +2,8 @@
 
 Convention: `T_a_b` is a 4x4 transform mapping points from frame `b` into frame `a`.
 
-OSDaR23 sensor frames use vehicle-style axes (X forward, Y left, Z up), including the cameras.
-Projection needs the optical convention (X right, Y down, Z forward), see `R_OPT_FROM_VEH`.
+Cameras are posed with vehicle-style axes (X forward, Y left, Z up). Projection needs
+the optical convention (X right, Y down, Z forward), see `R_OPT_FROM_VEH`.
 """
 
 from dataclasses import dataclass
@@ -13,18 +13,6 @@ import numpy as np
 
 # Rotate vehicle-style camera axes (X fwd, Y left, Z up) into optical axes (X right, Y down, Z fwd)
 R_OPT_FROM_VEH = np.array([[0.0, -1.0, 0.0], [0.0, 0.0, -1.0], [1.0, 0.0, 0.0]])
-
-
-def quat_xyzw_to_rot(q: list[float] | np.ndarray) -> np.ndarray:
-    """Unit quaternion [x, y, z, w] -> 3x3 rotation matrix."""
-    x, y, z, w = np.asarray(q, dtype=float) / np.linalg.norm(q)
-    return np.array(
-        [
-            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
-        ]
-    )
 
 
 def make_T(R: np.ndarray, t: np.ndarray) -> np.ndarray:

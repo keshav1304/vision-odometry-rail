@@ -4,11 +4,13 @@
 #
 # Defaults assume a persistent volume at /workspace (RunPod convention). Override with
 #   WORKSPACE=/some/volume bash scripts/remote/setup_gpu_box.sh
+# Set DATA_DIR to a local disk (e.g. DATA_DIR=/root/data) to read images from there
+# instead of the network volume. Outputs always go to $WORKSPACE.
 set -euo pipefail
 
 WORKSPACE="${WORKSPACE:-/workspace}"
 TAR="${1:-$WORKSPACE/railsem19_train.tar}"
-DATA_DIR="$WORKSPACE/data"
+DATA_DIR="${DATA_DIR:-$WORKSPACE/data}"
 OUT_DIR="$WORKSPACE/outputs"
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }

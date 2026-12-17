@@ -1,14 +1,9 @@
-"""Verify dataset layout and report what's there: sequences, sensors, frame counts, capture rates.
-
-Discovery-based on purpose: it doesn't assume a fixed OSDaR23 layout. It reports what it finds,
-so the loaders in src/railvo/data can be written against the real structure.
-"""
+"""Check that RailSem19 and RAIL-BENCH are in place; report image counts and frame rates."""
 
 import json
 import re
 import statistics
 import sys
-from collections import Counter
 from pathlib import Path
 
 from railvo.paths import get_path
@@ -30,56 +25,6 @@ def _rate_from_filenames(files: list[Path]) -> str:
         f"median dt {med * 1000:.1f} ms (~{1 / med:.1f} Hz), span {ts[-1] - ts[0]:.1f} s; "
         f"aliasing limit ~{alias_mps:.1f} m/s ({alias_mps * 3.6:.0f} km/h)"
     )
-
-
-def _summarize_openlabel(path: Path) -> list[str]:
-    with open(path) as f:
-        doc = json.load(f)
-    ol = doc.get("openlabel", doc)
-    lines = [f"  labels: {path.name} (top-level keys: {sorted(ol)})"]
-    streams = ol.get("streams", {})
-    if streams:
-        types = Counter(s.get("type", "?") for s in streams.values())
-        lines.append(f"  streams ({len(streams)}): {dict(types)} -> {sorted(streams)}")
-        sample = next(iter(streams.values()))
-        lines.append(f"  stream fields: {sorted(sample)}")
-        sp = sample.get("stream_properties", {})
-        if sp:
-            lines.append(f"  stream_properties keys: {sorted(sp)}")
-    cs = ol.get("coordinate_systems", {})
-    if cs:
-        lines.append(f"  coordinate_systems ({len(cs)}): {sorted(cs)}")
-    frames = ol.get("frames", {})
-    if frames:
-        k0 = next(iter(frames))
-        lines.append(f"  frames: {len(frames)}; frame[{k0}] keys: {sorted(frames[k0])}")
-        fp = frames[k0].get("frame_properties", {})
-        if fp:
-            lines.append(f"  frame_properties: {json.dumps(fp)[:300]}")
-    return lines
-
-
-def check_osdar23(root: Path) -> bool:
-    print(f"\n=== OSDaR23 @ {root}")
-    label_files = sorted(root.rglob("*_labels.json"))
-    if not label_files:
-        print("  no sequences found (expected <seq>/<seq>_labels.json). See data/README.md")
-        return False
-    for lf in label_files:
-        seq = lf.parent
-        print(f"\n- {seq.relative_to(root)}")
-        try:
-            print("\n".join(_summarize_openlabel(lf)))
-        except Exception as e:  # noqa: BLE001
-            print(f"  could not parse labels: {e}")
-        for sensor in sorted(p for p in seq.iterdir() if p.is_dir()):
-            files = sorted(p for p in sensor.iterdir() if p.is_file())
-            exts = dict(Counter(p.suffix for p in files))
-            rate = _rate_from_filenames(files)
-            print(f"  {sensor.name:<22} {len(files):>4} files {exts}  {rate}")
-            if files and sensor.name.startswith(("novatel", "gnss", "ins", "imu")):
-                print(f"    sample file: {files[0].name}")
-    return True
 
 
 def check_railsem19(root: Path) -> bool:
@@ -115,10 +60,23 @@ def check_railsem19(root: Path) -> bool:
     return True
 
 
+def check_railbench(root: Path) -> bool:
+    print(f"\n=== RAIL-BENCH Odometry @ {root}")
+    scenes = sorted(p for p in root.glob("scenes/*") if p.is_dir())
+    for scene in scenes:
+        files = sorted(scene.glob("*.png"))
+        gt = (root / "gt_poses" / "train" / f"{scene.name}.parquet").exists()
+        print(f"  {scene.name}: {len(files)} images, ground truth: {'yes' if gt else 'no'}")
+        print(f"    {_rate_from_filenames(files)}")
+    if not scenes:
+        print("  no scenes found. See data/README.md")
+    return bool(scenes)
+
+
 if __name__ == "__main__":
     results = {
-        "osdar23": check_osdar23(get_path("osdar23")),
         "railsem19": check_railsem19(get_path("railsem19")),
+        "railbench": check_railbench(get_path("railbench")),
     }
     print("\nSummary:", ", ".join(f"{k}={'OK' if v else 'MISSING'}" for k, v in results.items()))
     sys.exit(0 if all(results.values()) else 1)

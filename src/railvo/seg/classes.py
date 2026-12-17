@@ -24,7 +24,7 @@ CLASSES: list[str] = [
 # BGR colors for visualization
 COLORS_BGR = np.array(
     [
-        [80, 80, 80],  # other
+        [190, 190, 190],  # other
         [255, 255, 0],  # rail (cyan)
         [140, 150, 230],  # track
         [40, 40, 90],  # trackbed

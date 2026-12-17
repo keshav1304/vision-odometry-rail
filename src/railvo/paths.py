@@ -16,7 +16,7 @@ def _config() -> dict[str, str]:
 
 
 def get_path(key: str) -> Path:
-    """Return the path for `key` (e.g. "osdar23"), honoring RAILVO_<KEY> if set."""
+    """Return the path for `key` (e.g. "railbench"), honoring RAILVO_<KEY> if set."""
     value = os.environ.get(f"RAILVO_{key.upper()}") or _config()[key]
     path = Path(value).expanduser()
     return path if path.is_absolute() else REPO_ROOT / path
