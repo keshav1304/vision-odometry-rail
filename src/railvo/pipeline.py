@@ -87,16 +87,18 @@ class Result:
                     "frame": i,
                     "t_s": clip.t_s[i] - clip.t_s[0],
                     "dt_s": dt,
-                    "raw_mps": m.distance_m / dt if m else np.nan,
+                    # Speed, like the reference; the direction is in `reversing`.
+                    "raw_mps": abs(m.distance_m) / dt if m else np.nan,
                     "score": m.score if m else np.nan,
                     "margin": m.margin if m else np.nan,
-                    "kf_mps": e.speed_mps if e else np.nan,
+                    "kf_mps": abs(e.speed_mps) if e else np.nan,
+                    "reversing": bool(e and e.speed_mps < 0),
                     "kf_sd": e.speed_sd if e else np.nan,
                     "coasted": bool(e and e.used_m is None),
                     "true_mps": clip.true_speed_mps[i],
                     # The raw reading is an average over the step, so compare it with the same.
                     "true_step_mps": clip.true_speed_mps[i - 1 : i + 1].mean(),
-                    "skip_travel_m": skip.distance_m if skip else np.nan,
+                    "skip_travel_m": abs(skip.distance_m) if skip else np.nan,
                     "true_skip_travel_m": step_m[i - 2 : i].sum() if i >= 2 else np.nan,
                 }
             )
@@ -104,9 +106,16 @@ class Result:
 
 
 def estimate_speed(
-    clip: Clip, masks: np.ndarray, spec: StripSpec | None = None, height_m: float | None = None
+    clip: Clip,
+    masks: np.ndarray,
+    spec: StripSpec | None = None,
+    height_m: float | None = None,
+    both_ways: bool = True,
 ) -> Result:
-    """Run everything after segmentation. Causal from the filter on: no future frames are used."""
+    """Run everything after segmentation. Causal from the filter on: no future frames are used.
+
+    `both_ways=False` only looks for forward travel, as in the frozen 30-clip test.
+    """
     spec = spec or StripSpec()
     poses = sequence_poses(list(masks), clip.K, clip.dist, (clip.height, clip.width), height_m)
     kf, shifts, estimates, skips = SpeedKalman(), [None], [None], []
@@ -117,10 +126,11 @@ def estimate_speed(
         if p:
             now = texture(warp_strip(clip.load(i), clip.camera(p), p, spec))
         if i:
-            m = match_strips(last, now, spec) if last is not None and now is not None else None
+            pair = last is not None and now is not None
+            m = match_strips(last, now, spec, both_ways=both_ways) if pair else None
             shifts.append(m)
             estimates.append(kf.step(m, clip.t_s[i] - clip.t_s[i - 1]))
         both = before_last is not None and now is not None
-        skips.append(match_strips(before_last, now, spec) if both else None)
+        skips.append(match_strips(before_last, now, spec, both_ways=both_ways) if both else None)
         before_last, last = last, now
     return Result(poses, shifts, estimates, skips)

@@ -31,7 +31,7 @@ class KalmanConfig:
 
 @dataclass(frozen=True)
 class SpeedEstimate:
-    speed_mps: float
+    speed_mps: float  # negative when the train moves backward (away from where the camera looks)
     speed_sd: float
     accel_mps2: float
     used_m: float | None  # travel reading used in the update; None = coasted on the prediction

@@ -99,6 +99,21 @@ def test_match_resolves_travel_beyond_one_sleeper(travel_px):
     assert (shift.distance_m, shift.score) == shift.peaks[0]
 
 
+@pytest.mark.parametrize("travel_px", [-237, -114, -37, 0, 37, 237])
+def test_match_both_ways_gives_the_direction(travel_px):
+    spec = StripSpec()
+    n, m = len(spec.s), len(spec.lateral)
+    rng = np.random.default_rng(1)
+    ballast = cv2.GaussianBlur(rng.normal(size=(n + 600, m)).astype(np.float32), (0, 0), 3) * 300
+    sleepers = 40.0 * ((np.arange(n + 600) % 60) < 24)[:, None]
+    world = (100 + ballast + sleepers).astype(np.float32)
+    before, after = world[300 : 300 + n], world[300 - travel_px : 300 - travel_px + n]
+    shift = match_strips(texture(before), texture(after), spec, both_ways=True)
+    assert np.isclose(shift.distance_m, travel_px * spec.m_per_px, atol=0.005)
+    assert np.isclose(shift.curve_start_m, -3.0)
+    assert len(shift.curve) == 2 * round(3.0 / spec.m_per_px) + 1
+
+
 def test_tied_neighboring_shifts_still_give_a_listed_peak(monkeypatch):
     curve = np.full((301, 1), 0.1, np.float32)
     curve[150:152] = 0.9  # flat top

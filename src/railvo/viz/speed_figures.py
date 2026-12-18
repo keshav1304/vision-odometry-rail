@@ -107,7 +107,7 @@ def plot_method(clip: Clip, result: Result, masks: np.ndarray, i: int, path: Pat
         )
 
     ax = fig.add_subplot(gs[0, 3])
-    cm = np.arange(len(shift.curve)) * spec.m_per_px * 100
+    cm = (np.arange(len(shift.curve)) * spec.m_per_px + shift.curve_start_m) * 100
     ax.axvspan(
         (est.predicted_m - est.gate_m) * 100, (est.predicted_m + est.gate_m) * 100,
         color=BLUE, alpha=0.14, lw=0,
@@ -217,35 +217,29 @@ def plot_high_speed(
 
 
 def plot_benchmark(bench: pd.DataFrame, notes: dict[int, str], path: Path) -> None:
-    """Typical error of every clip against its speed, with the verdict lines."""
+    """Typical error of every clip against its speed, above or below 1 km/h."""
     n = bench.scene.str[6:8].astype(int)
     fig, ax = plt.subplots(figsize=(11, 5.6))
-    ax.axhspan(1, 5, color="#f4f4f4", lw=0)
-    for y, text in ((1, "good below 1 km/h"), (5, "failed above 5 km/h")):
-        ax.axhline(y, color=TICK, lw=0.9, ls=(0, (4, 3)))
-        ax.annotate(text, (103, y), (0, 4), textcoords="offset points", ha="right", color=TICK)
-    for fast, color, marker, label in (
-        (True, BLUE, "o", "camera A, 10 images/s (22 clips)"),
-        (False, ORANGE, "s", "camera B, 4.6 images/s (8 clips)"),
-    ):
-        m = (n < 23) == fast
-        ax.plot(bench.true_mean_kmh[m], bench.rmse_kmh[m], marker, color=color, ms=9, mec="white",
-                mew=2, ls="none", label=label)  # fmt: skip
+    ax.axhline(1, color=TICK, lw=0.9, ls=(0, (4, 3)))
+    for text, offset, va in (("above 1 km/h", 5, "bottom"), ("below 1 km/h", -5, "top")):
+        ax.annotate(text, (1, 1), (0, offset), textcoords="offset points", ha="left", va=va,
+                    color=TICK)  # fmt: skip
+    ax.plot(bench.true_mean_kmh, bench.rmse_kmh, "o", color=BLUE, ms=9, mec="white", mew=2,
+            ls="none")  # fmt: skip
     for i, k in n.items():
-        if k in notes and bench.verdict[i] != "good":
+        if k in notes and bench.rmse_kmh[i] > 1:
             near_line = bench.rmse_kmh[i] < 1.5  # keep the text off the 1 km/h line
             ax.annotate(f"{k}: {notes[k]}", (bench.true_mean_kmh[i], bench.rmse_kmh[i]),
                         (7, 3) if near_line else (9, -4), textcoords="offset points", color=INK,
                         fontsize=10, va="bottom" if near_line else "baseline")  # fmt: skip
     ax.set_yscale("log")
-    ax.set_ylim(0.08, 120)
+    ax.set_ylim(0.08, 3)
     ax.set_xlim(0, 104)
-    ax.set_yticks([0.1, 0.3, 1, 3, 10, 30, 100], ["0.1", "0.3", "1", "3", "10", "30", "100"])
+    ax.set_yticks([0.1, 0.3, 1, 3], ["0.1", "0.3", "1", "3"])
     ax.set_xlabel("average true speed of the clip (km/h)")
     ax.set_ylabel("typical error (km/h)")
     ax.grid(axis="y", color=GRID, lw=0.8)
     ax.set_axisbelow(True)
-    ax.legend(frameon=False, loc="upper left")
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)

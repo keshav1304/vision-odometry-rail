@@ -1,7 +1,7 @@
-"""Speed accuracy on every RAIL-BENCH scene with ground truth, with the settings left alone.
+"""Speed accuracy on RAIL-BENCH scenes with ground truth, with the settings left alone.
 
-The 30 scenes take 91 GB, so each is downloaded, measured, saved as a smaller JPEG copy and then
-deleted again. Only folders created here are deleted.
+The scenes are large (91 GB for all 30), so each is downloaded, measured, saved as a smaller JPEG
+copy and then deleted again. Only folders created here are deleted.
 """
 
 import pickle
@@ -134,3 +134,36 @@ def run_all(scenes: list[str], out: Path, **kw) -> pd.DataFrame:
         pd.DataFrame(rows).to_csv(out / "benchmark.csv", index=False)
         print(pd.Series(rows[-1]).to_string(), "\n", flush=True)
     return pd.DataFrame(rows)
+
+
+def rerun_scene(root: Path, scene: str, frozen: Path, out: Path, copies: Path, masks: str) -> dict:
+    """Measure a scene again with the current code, from the frozen run's rail masks.
+
+    Uses the original PNGs if they are still there, else the JPEG copy. No download.
+    """
+    images = root / "scenes" / scene
+    clip = railbench_clip(root, scene, None if images.exists() else copies / scene)
+    res = estimate_speed(clip, np.load(frozen / scene / masks)["masks"])
+    folder = out / scene
+    folder.mkdir(parents=True, exist_ok=True)
+    t = res.table(clip)
+    t.to_csv(folder / "speed.csv", index=False)
+    poses_table(res.poses).to_csv(folder / "poses.csv", index_label="frame")
+    (folder / "result.pkl").write_bytes(pickle.dumps(res))
+    return clip_metrics(t)
+
+
+def rerun_all(scenes: list[str], out: Path, frozen: Path, **kw) -> pd.DataFrame:
+    """`rerun_scene` for each scene; the table sits next to the frozen one, not over it."""
+    rows = []
+    for s in scenes:
+        m = rerun_scene(scene=s, frozen=frozen, out=out, **kw)
+        rows.append({"scene": s, "verdict": verdict(m), **m})
+        print(pd.Series(rows[-1]).to_string(), "\n", flush=True)
+    table = pd.DataFrame(rows)
+    old = out / "benchmark.csv"
+    if old.exists():  # keep scenes measured in earlier calls
+        prev = pd.read_csv(old)
+        table = pd.concat([prev[~prev.scene.isin(table.scene)], table]).sort_values("scene")
+    table.to_csv(old, index=False)
+    return table

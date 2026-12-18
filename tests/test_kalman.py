@@ -55,3 +55,8 @@ def test_blurred_match_cannot_jump_half_a_sleeper():
     blurred = _shift(0.79, 0.52, (0.8 + SLEEPER / 2, 0.60))  # nearest wrong peak scores higher
     e = _run([*[_shift(0.8)] * 20, blurred])[-1]
     assert np.isclose(e.used_m, 0.79)
+
+
+def test_follows_a_reversing_train():
+    kf = [e.speed_mps for e in _run([_shift(-0.35, 0.99, (0.25, 0.9))] * 30)]
+    assert np.allclose(kf[-10:], -3.5, atol=0.05)

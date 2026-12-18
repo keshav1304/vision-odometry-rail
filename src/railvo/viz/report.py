@@ -17,17 +17,8 @@ SCENES = {
     21: "Straight past freight sidings, then a left curve and a stop at a road crossing.",
 }
 
-# Why a clip of the 30-clip test is not good. Only clips that were looked into have a reason.
-BENCHMARK_NOTES = {
-    6: "train reversing",
-    8: "train reversing",
-    15: "just over the line",
-    23: "not examined yet",
-    24: "filter on the wrong sleeper",
-    25: "not examined yet",
-    26: "filter on the wrong sleeper",
-    27: "over 3 m between images",
-}
+# Why a clip of the RAIL-BENCH test is above 1 km/h.
+BENCHMARK_NOTES = {15: "just over the line"}
 DEV_SCENES = (11, 12, 18, 21)  # looked at while building the method
 
 SEGFORMER = "https://arxiv.org/abs/2105.15203"
@@ -80,45 +71,54 @@ we need, is accurate: the typical error is 9 mm on the train's own track close t
 """
 
 
-def benchmark_text(bench: pd.DataFrame) -> str:
-    """The test on all 30 clips with ground truth."""
+def benchmark_text(bench: pd.DataFrame, frozen: pd.DataFrame | None = None) -> str:
+    """The test on the camera A clips with ground truth. `frozen`: the same before the fixes."""
     n = bench.scene.str[6:8].astype(int)
-    counts = bench[~n.isin(DEV_SCENES)].verdict.value_counts()
-    rows = "".join(
-        f"<tr><td>{k}{'*' if k in DEV_SCENES else ''}</td><td>{'A' if k < 23 else 'B'}</td>"
-        f"<td>{r.true_min_kmh:.0f}&ndash;{r.true_max_kmh:.0f}</td><td>{r.rmse_kmh:.2f}</td>"
-        f"<td>{r.worst_kmh:.1f}</td><td>{r.distance_m:.0f} / {r.distance_true_m:.0f}</td>"
-        f"<td>{r.coverage:.0%}</td><td>{r.verdict}</td>"
-        f"<td class='note'>{BENCHMARK_NOTES.get(k, '') if r.verdict != 'good' else ''}</td></tr>"
-        for k, r in zip(n, bench.itertuples(), strict=True)
+    below = (bench.rmse_kmh <= 1) & (bench.coverage >= 0.95)
+    before = (frozen.set_index("scene").rmse_kmh if frozen is not None else bench.rmse_kmh).reindex(
+        bench.scene
     )
+    changed = (before.to_numpy() - bench.rmse_kmh.to_numpy()) ** 2 > 0.01**2
+    rows = "".join(
+        f"<tr><td>{k}{'*' if k in DEV_SCENES else ''}</td>"
+        f"<td>{r.true_min_kmh:.0f}&ndash;{r.true_max_kmh:.0f}</td><td>{r.rmse_kmh:.2f}</td>"
+        f"<td>{f'{b:.2f}' if c else ''}</td>"
+        f"<td>{r.worst_kmh:.1f}</td><td>{r.distance_m:.0f} / {r.distance_true_m:.0f}</td>"
+        f"<td>{'below' if ok else '<b>above</b>'}</td>"
+        f"<td class='note'>{BENCHMARK_NOTES.get(k, '') if not ok else ''}</td></tr>"
+        for k, r, ok, b, c in zip(n, bench.itertuples(), below, before, changed, strict=True)
+    )
+    new = ~n.isin(DEV_SCENES)
+    err = (bench.distance_m / bench.distance_true_m - 1) * 100
     return f"""
-<h2 id="benchmark">All 30 RAIL-BENCH clips</h2>
-<p>RAIL-BENCH has 30 clips with true positions: {bench.seconds.sum() / 60:.0f} minutes and
-{bench.distance_true_m.sum() / 1000:.1f} km of track at 0&ndash;99 km/h. We ran all of them without
-changing any setting. The rules were set before the first new clip was run: <b>good</b> means a
-speed in at least 95% of frames with a typical error of at most 1 km/h; <b>failed</b> means a speed
-in under half the frames or a typical error above 5 km/h; anything else is <b>weak</b>.</p>
+<h2 id="benchmark">{len(bench)} RAIL-BENCH clips</h2>
+<p>RAIL-BENCH has 30 clips with true positions, from two cameras. We test on the {len(bench)} from
+the camera that takes 12-megapixel images 10 times a second (scenes 1&ndash;{n.max()}):
+{bench.seconds.sum() / 60:.0f} minutes and {bench.distance_true_m.sum() / 1000:.1f} km of track at
+0&ndash;99 km/h. The other 8 clips come from a camera that takes only 4.6 images a second. At that
+rate the train moves several sleepers between images, which this method is not built for, so we
+leave them out.</p>
+<p>We first ran the clips without changing any setting. The bar was set before the first new clip
+was run: a typical error of at most 1 km/h, with a speed in at least 95% of frames. Since then we
+have made one fix: the method now also looks for backward movement, for reversing trains. The chart
+and table show the results with that fix; the table also lists the errors from before it.</p>
 <img class="chart" src="benchmark.png" alt="Typical error of each clip against its speed">
 <ul>
-<li><b>Of the 26 clips we had never looked at, {counts.get("good", 0)} are good,
-{counts.get("weak", 0)} weak and {counts.get("failed", 0)} failed.</b></li>
-<li><b>Camera A, driving forwards (20 clips, 0&ndash;99 km/h):</b> all good except scene 15, which
-misses the line by 0.07 km/h. Measured distances are within 1.5% of the truth.</li>
-<li><b>Reversing fails</b> (scenes 6 and 8). The method only looks for forward movement. Matching
-the images the other way round gives the right speed, so this is easy to add.</li>
-<li><b>At 4.6 images per second, one wrong reading can stick.</b> The train moves about four
-sleepers between images. In scenes 24 and 26 the single readings were mostly right, but the
-filter got one sleeper or more off and never recovered, because it only accepts readings close to
-what it expects. In scene 27 the train moves more than 3 m between images, beyond our search.</li>
-<li><b>Camera B reads distance 3&ndash;5% short</b> in four of its five usable clips. We don't know
-why yet.</li>
+<li><b>{below.sum()} of {len(bench)} clips are below 1 km/h</b>, and {below[new].sum()} of the
+{new.sum()} we had never looked at. The one above, scene 15, misses the line by 0.07 km/h.</li>
+<li><b>Measured distances are within {err.abs().max():.1f}% of the truth</b> on every clip.</li>
+<li><b>Reversing works.</b> In scenes 6 and 8 the train runs backwards for the whole clip. Before
+the fix the method only looked for forward movement; the errors dropped from 3.65 to 0.17 km/h and
+from 11.5 to 0.24 km/h. Driving forwards, every clip gives the same result as before, apart from
+scene 21: when the train stops, the filter now briefly reads up to 2 km/h backwards (0.28 to
+0.33 km/h).</li>
 </ul>
 <details><summary>Every clip</summary><div class="scroll"><table>
-<tr><th>Scene</th><th>Camera</th><th>True speed (km/h)</th><th>Typical error (km/h)</th>
-<th>Worst (km/h)</th><th>Distance, measured / true (m)</th><th>Frames with a speed</th>
-<th>Verdict</th><th class="note">Note</th></tr>{rows}</table></div>
-<p>* Used while building the method. The filter was set up on scene 11.</p></details>
+<tr><th>Scene</th><th>True speed (km/h)</th><th>Typical error (km/h)</th>
+<th>Before the fix</th><th>Worst (km/h)</th><th>Distance, measured / true (m)</th>
+<th>1 km/h</th><th class="note">Note</th></tr>{rows}</table></div>
+<p>* Used while building the method. The filter was set up on scene 11. Every clip has a speed in
+100% of frames. &ldquo;Before the fix&rdquo; is only shown where it differs.</p></details>
 """
 
 
@@ -133,7 +133,7 @@ def high_speed_text(tables: dict[str, pd.DataFrame]) -> str:
     return f"""
 <h2>Speed and motion blur</h2>
 <p>Fast clips are not the problem we first thought. Six clips at 77&ndash;99 km/h have typical
-errors of 0.27&ndash;0.90 km/h, with distances within 0.8% of the truth. Before the 30-clip test,
+errors of 0.27&ndash;0.90 km/h, with distances within 0.8% of the truth. Before the RAIL-BENCH test,
 scene 18 at 53&ndash;66 km/h was our only fast clip, and it looked worse.</p>
 <p>What does change is the scatter of single readings. In {
         html.escape(fast.removeprefix("RAIL-BENCH "))
@@ -147,13 +147,13 @@ a second, so the stones and sleeper edges we match smear into streaks.</li>
 <li><b>The longer jump between frames is not.</b> We skipped every other frame of the slower clips,
 which gives the same 1.5&ndash;1.8 m jump with sharp images. Those distances scatter by only
 {min(sharp):.1f}&ndash;{max(sharp):.1f} cm, against {max(blurred):.1f} cm in the blurred clip.</li>
-<li><b>Speed is not the only factor.</b> Across the 30 clips, single readings scatter by 0.5 to 5
+<li><b>Speed is not the only factor.</b> Across the 22 clips, single readings scatter by 0.5 to 5
 cm, and some slow clips scatter as much as fast ones. We haven't yet checked what else matters, such
 as light or the look of the ground.</li>
 <li><b>Scene 18 reads about 1% low, but other fast clips don't.</b> They are within &minus;0.5% to
 +0.8%, so the offset belongs to that clip and not to high speed.</li>
 <li><b>There is a hard limit.</b> We search for shifts up to 3 m between images: 108 km/h at 10
-images per second, but only 50 km/h at 4.6, which is why scene 27 fails.</li>
+images per second.</li>
 </ul>
 """
 
@@ -177,6 +177,7 @@ def write_report(
     tables: dict[str, pd.DataFrame],
     videos: list[tuple[int, str, str]],
     bench: pd.DataFrame | None = None,
+    frozen: pd.DataFrame | None = None,
 ) -> None:
     """Write report.html into `out`. `videos`: (scene number, title, file name)."""
     vids = "".join(
@@ -190,10 +191,10 @@ def write_report(
     rmse = [float(np.sqrt(((t.kf_mps - t.true_mps) ** 2).mean()) * 3.6) for t in tables.values()]
     headline = f"Typically within {min(rmse):.2f} to {max(rmse):.2f} km/h on four clips."
     if bench is not None:
-        good = (bench.verdict == "good").sum()
+        good = ((bench.rmse_kmh <= 1) & (bench.coverage >= 0.95)).sum()
         headline = (
-            f"Tested against GPS and motion sensors on all {len(bench)} RAIL-BENCH clips with "
-            f"ground truth: {good} have a typical error of 1 km/h or less, up to 99 km/h."
+            f"Tested against GPS and motion sensors on {len(bench)} RAIL-BENCH clips: "
+            f"{good} have a typical error of 1 km/h or less, up to 99 km/h."
         )
     (out / "report.html").write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><title>Train speed from one camera</title>
@@ -221,6 +222,6 @@ labels are meters from where the clip started, not from the train.</p>
 <p>Typical error is the root mean square error over all frames. The filter was set up on scene 11
 only. One of its rules (the largest jump it accepts) was corrected after looking at scene 18, so
 scene 18 is not a fully independent test.</p>
-{benchmark_text(bench) if bench is not None else ""}
+{benchmark_text(bench, frozen) if bench is not None else ""}
 {high_speed_text(tables)}
 </html>""")

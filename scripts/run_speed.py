@@ -127,12 +127,14 @@ def main() -> None:
     plot_class_share(railsem19, out / "class_share.png")
     summary = pd.DataFrame(rows)
     summary.to_csv(out / "summary.csv", index=False)
-    # The 30-clip test, if scripts/run_benchmark.py has been run
-    bench_csv = get_path("outputs") / "benchmark" / "benchmark.csv"
-    bench = pd.read_csv(bench_csv) if bench_csv.exists() else None
+    # The RAIL-BENCH test, if scripts/run_benchmark.py has been run: frozen, and again after fixes
+    tests = [get_path("outputs") / d / "benchmark.csv" for d in ("benchmark", "benchmark_fixed")]
+    frozen, fixed = (pd.read_csv(f) if f.exists() else None for f in tests)
+    full = fixed is not None and frozen is not None and len(fixed) == len(frozen)
+    bench = fixed if full else frozen
     if bench is not None:
         plot_benchmark(bench, BENCHMARK_NOTES, out / "benchmark.png")
-    write_report(out, summary, tables, videos, bench)
+    write_report(out, summary, tables, videos, bench, frozen if bench is fixed else None)
     print(f"wrote {out / 'report.html'}")
     if a.readme:
         update_readme_images(out, videos)
