@@ -2,10 +2,10 @@
 
 Measuring a train's speed from a single forward-facing camera, checked against GPS and motion-sensor data.
 
-| We trained [SegFormer (MiT-B2)](https://arxiv.org/abs/2105.15203) on [RailSem19](https://www.wilddash.cc/railsem19) to find the rails | From the rails we measure speed, typically within 0.15 to 0.83 km/h |
+| We trained [SegFormer (MiT-B2)](https://arxiv.org/abs/2105.15203) on [RailSem19](https://www.wilddash.cc/railsem19) to find the rails | From the rails we measure speed: a typical error of 1 km/h or less on 22 of 30 test clips, up to 99 km/h |
 |---|---|
 | ![Camera image next to the network's output](docs/images/split_view.jpg) | ![Clip with the measured speed next to the true speed](docs/images/scene_21.webp) |
-| Camera image on the left, its output on the right. [More details](#the-neural-network-that-finds-the-rails) | Checked against GPS and motion sensors on four clips. [More details](#results) |
+| Camera image on the left, its output on the right. [More details](#the-neural-network-that-finds-the-rails) | Checked against GPS and motion sensors on all 30 RAIL-BENCH clips with ground truth. [More details](#all-30-rail-bench-clips) |
 
 Only the video and the lens calibration are used. The camera's height and tilt are worked out from the rails themselves.
 
@@ -77,7 +77,7 @@ The yellow bars are painted on the track every 5 m and moved only by the measure
 
 *Eight seconds of each clip.*
 
-## Results
+## Results on the four clips above
 
 ![Measured and true speed over time for each clip](docs/images/results.png)
 
@@ -90,23 +90,82 @@ The yellow bars are painted on the track every 5 m and moved only by the measure
 
 Typical error is the root mean square error over all frames, after the filter. The filter was set up on scene 11 only. One of its rules was corrected after looking at scene 18, so scene 18 is not a fully independent test.
 
-## Why high speeds are less reliable
+## All 30 RAIL-BENCH clips
+
+RAIL-BENCH has 30 clips with true positions: 10 minutes and 6.7 km of track at 0–99 km/h. We ran all of them without changing any setting. The rules were set before the first new clip was run:
+
+- **good**: a speed in at least 95% of frames, with a typical error of at most 1 km/h
+- **failed**: a speed in under half the frames, or a typical error above 5 km/h
+- **weak**: anything in between
+
+![Typical error of each clip against its speed](docs/images/benchmark.png)
+
+- **Of the 26 clips we had never looked at, 18 are good, 4 weak and 4 failed.**
+- **Camera A, driving forwards (20 clips, 0–99 km/h):** all good except scene 15, which misses the line by 0.07 km/h. Measured distances are within 1.5% of the truth.
+- **Reversing fails** (scenes 6 and 8). The method only looks for forward movement. Matching the images the other way round gives the right speed, so this is easy to add.
+- **At 4.6 images per second, one wrong reading can stick.** The train moves about four sleepers between images. In scenes 24 and 26 the single readings were mostly right, but the filter got one sleeper or more off and never recovered, because it only accepts readings close to what it expects. In scene 27 the train moves more than 3 m between images, beyond our search.
+- **Camera B reads distance 3–5% short** in four of its five usable clips. We don't know why yet.
+
+<details>
+<summary>Every clip</summary>
+
+| Scene | Camera | True speed (km/h) | Typical error (km/h) | Worst (km/h) | Distance, measured / true (m) | Frames with a speed | Verdict | Note |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A | 99–99 | 0.58 | 1.6 | 352 / 351 | 100% | good |  |
+| 2 | A | 99–99 | 0.90 | 3.1 | 295 / 296 | 100% | good |  |
+| 3 | A | 87–89 | 0.67 | 1.4 | 264 / 264 | 100% | good |  |
+| 4 | A | 53–59 | 0.13 | 0.4 | 168 / 168 | 100% | good |  |
+| 5 | A | 84–90 | 0.27 | 1.1 | 626 / 626 | 100% | good |  |
+| 6 | A | 9–14 | 3.65 | 5.7 | 43 / 60 | 56% | **weak** | train reversing |
+| 7 | A | 10–16 | 0.22 | 0.8 | 103 / 102 | 100% | good |  |
+| 8 | A | 13–19 | 11.54 | 16.2 | 45 / 108 | 70% | **failed** | train reversing |
+| 9 | A | 35–38 | 0.58 | 2.0 | 299 / 298 | 100% | good |  |
+| 10 | A | 92–94 | 0.57 | 2.7 | 481 / 481 | 100% | good |  |
+| 11* | A | 0–24 | 0.33 | 1.3 | 115 / 116 | 100% | good |  |
+| 12* | A | 16–36 | 0.15 | 0.4 | 217 / 216 | 100% | good |  |
+| 13 | A | 56–57 | 0.51 | 1.5 | 233 / 232 | 100% | good |  |
+| 14 | A | 38–40 | 0.38 | 1.0 | 326 / 324 | 100% | good |  |
+| 15 | A | 53–59 | 1.07 | 2.6 | 253 / 249 | 100% | **weak** | just over the line |
+| 16 | A | 30–45 | 0.15 | 0.3 | 184 / 183 | 100% | good |  |
+| 17 | A | 77–83 | 0.86 | 3.2 | 531 / 527 | 100% | good |  |
+| 18* | A | 53–66 | 0.83 | 2.1 | 323 / 327 | 100% | good |  |
+| 19 | A | 28–30 | 0.15 | 0.8 | 241 / 240 | 100% | good |  |
+| 20 | A | 15–31 | 0.14 | 0.5 | 238 / 237 | 100% | good |  |
+| 21* | A | 0–30 | 0.28 | 1.7 | 126 / 126 | 100% | good |  |
+| 22 | A | 2–30 | 0.22 | 0.7 | 71 / 71 | 100% | good |  |
+| 23 | B | 29–43 | 2.56 | 6.2 | 164 / 172 | 100% | **weak** | not examined yet |
+| 24 | B | 28–41 | 8.98 | 11.0 | 127 / 103 | 100% | **failed** | filter on the wrong sleeper |
+| 25 | B | 18–28 | 1.11 | 4.4 | 121 / 125 | 100% | **weak** | not examined yet |
+| 26 | B | 34–44 | 31.74 | 45.5 | 23 / 166 | 100% | **failed** | filter on the wrong sleeper |
+| 27 | B | 57–61 | 56.59 | 60.1 | 9 / 268 | 100% | **failed** | over 3 m between images |
+| 28 | B | 8–20 | 0.64 | 1.3 | 44 / 46 | 100% | good |  |
+| 29 | B | 9–28 | 0.82 | 2.3 | 68 / 71 | 100% | good |  |
+| 30 | B | 30–32 | 0.52 | 1.5 | 144 / 144 | 100% | good |  |
+
+\* Used while building the method. The filter was set up on scene 11.
+
+</details>
+
+## Speed and motion blur
 
 ![Blurred ground, reading errors against speed, and scatter with and without blur](docs/images/high_speed.png)
 
-- **Motion blur is the main cause.** At 65 km/h the train moves 18 cm in a hundredth of a second, so the stones and sleeper edges being matched smear into streaks.
-- **The longer jump between frames is not the problem.** Skipping every other frame of the slower clips gives the same 1.5–1.8 m jump with sharp images. Those distances scatter by 0.7–0.9 cm, against 3.8 cm in the blurred clip.
-- **A small steady error grows with speed.** Scene 18 reads about 1% low throughout, which the filter can't remove. The cause is still open.
-- **There is a hard limit at 108 km/h:** the search covers 3 m between images, at 10 images per second.
+Fast clips are not the problem we first thought. Six clips at 77–99 km/h have typical errors of 0.27–0.90 km/h, with distances within 0.8% of the truth. Before the 30-clip test, scene 18 at 53–66 km/h was our only fast clip, and it looked worse.
 
-This rests on one fast clip, which is also the darkest, so treat the size of the effect as an indication.
+- **In scene 18, motion blur makes single readings scatter more.** At 65 km/h the train moves 18 cm in a hundredth of a second, so the stones and sleeper edges being matched smear into streaks. The filter evens this out.
+- **The longer jump between frames is not the problem.** Skipping every other frame of the slower clips gives the same 1.5–1.8 m jump with sharp images. Those distances scatter by 0.7–0.9 cm, against 3.8 cm in the blurred clip.
+- **Speed is not the only factor.** Across the 30 clips, single readings scatter by 0.5 to 5 cm, and some slow clips scatter as much as fast ones. We haven't yet checked what else matters, such as light or the look of the ground.
+- **Scene 18 reads about 1% low, but other fast clips don't.** They are within −0.5% to +0.8%, so the offset belongs to that clip and not to high speed.
+- **There is a hard limit:** the search covers 3 m between images, which is 108 km/h at 10 images per second but only 50 km/h at 4.6.
 
 ## Known limits
 
+- Reversing isn't handled yet.
+- At low frame rates the filter can lock onto the wrong sleeper and stay there.
 - The filter overshoots when the train stops and can briefly show about −1 km/h.
 - A train standing at a switch needs a known camera height, because more than two rails are in view.
 - The ground is assumed to lie 0.18 m below the top of the rails. An error of 3–4 cm there changes the speed by about 1%.
-- Four clips (95 seconds) is a small test. All were filmed in daylight.
+- All 30 clips were filmed in daylight, by two cameras.
 
 ## Run it
 
@@ -126,6 +185,9 @@ uv run python scripts/eval_segformer.py --run b2_full
 
 # Speed: tables, figures, videos and outputs/speed/report.html
 uv run python scripts/run_speed.py
+
+# All 30 clips with ground truth, one at a time (91 GB to download, a JPEG copy is kept)
+uv run python scripts/run_benchmark.py
 uv run pytest
 ```
 
@@ -144,6 +206,7 @@ src/railvo/
   tracking/         strip matching, Kalman filter
   viz/              figures, videos, report
   pipeline.py       all steps from images to speed
+  benchmark.py      the test on all 30 clips
 tests/              unit tests
 outputs/            results and checkpoints (git-ignored)
 ```
@@ -158,7 +221,9 @@ The pictures on this page show this project's results on a few example frames. T
 
 ## What's next
 
-The speed currently comes from matching the whole strip. The next step is to detect individual sleepers: first with classical peak detection, then with a small network trained on labels from SAM3 (made once, offline, so its speed doesn't matter there), to see whether tracking them beats whole-strip matching. After that: fix the overshoot at stops, find the cause of the 1% offset, and test on more fast clips.
+1. **Fix what the 30-clip test found:** search in both directions for reversing trains, let the filter notice when it is stuck on the wrong sleeper, and find why camera B reads 3–5% short. Results after the fixes will be shown next to the ones above, since the fixes are made after seeing the test.
+2. **Compare with other methods** on the same clips: dense optical flow (RAFT) and standard visual odometry, given the same scale.
+3. **Detect individual sleepers**, first with classical peak detection, then with a small network trained on labels from SAM3 (made once, offline, so its speed doesn't matter there).
 
 <details>
 <summary>Detailed checklist</summary>
@@ -233,9 +298,13 @@ Target output: sleeper centerline positions in meters along the track axis, per 
 
 ### 7. Evaluation
 - [x] Speed RMSE per clip
+- [x] Test on all 30 RAIL-BENCH clips with ground truth, settings frozen (`scripts/run_benchmark.py`): 22 good, 4 weak, 4 failed
 - [ ] Errors broken out by speed band, with the aliasing limit marked
 - [x] Failure analysis: motion blur against long jumps between frames
 - [ ] Failure analysis: switches, vegetation, low speed
+- [ ] Reversing trains (scenes 6, 8)
+- [ ] Filter recovery after locking onto the wrong sleeper (scenes 24, 26)
+- [ ] Camera B distances 3–5% short
 - [ ] Ablations: rail-mask source, sleeper detector (classical / SAM3 / distilled), tracker
 - [x] Plots of predicted vs. ground-truth speed
 

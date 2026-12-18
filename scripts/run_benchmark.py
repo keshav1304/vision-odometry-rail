@@ -1,0 +1,47 @@
+"""Measure speed accuracy on all 30 RAIL-BENCH scenes with ground truth.
+
+uv run python scripts/run_benchmark.py                  # every scene
+uv run python scripts/run_benchmark.py --scenes 1 5 27
+
+Downloads one scene at a time (91 GB in all) and keeps only a JPEG copy. Re-run to resume.
+Output: <outputs>/benchmark/benchmark.csv and one folder per scene.
+"""
+
+import argparse
+
+from railvo.benchmark import run_all
+from railvo.data.railbench import download_small_files, remote_index
+from railvo.device import get_device
+from railvo.paths import get_path
+from railvo.seg.evaluate import load_checkpoint
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scenes", type=int, nargs="+", default=list(range(1, 31)))
+    ap.add_argument("--run", default="b2_full")
+    ap.add_argument("--width", type=int, default=1536, help="SegFormer input width")
+    a = ap.parse_args()
+
+    root, out = get_path("railbench"), get_path("outputs") / "benchmark"
+    out.mkdir(parents=True, exist_ok=True)
+    device = get_device()
+    model, _ = load_checkpoint(get_path("outputs") / "segformer" / a.run / "best.pt", device)
+    download_small_files(root)
+    table = run_all(
+        [f"scene_{n:02d}_train" for n in a.scenes],
+        out,
+        root=root,
+        index=remote_index(),
+        model=model,
+        device=device,
+        width=a.width,
+        run=a.run,
+        copies=get_path("processed") / "railbench_jpg",
+    )
+    cols = ["scene", "verdict", "true_mean_kmh", "coverage", "rmse_kmh", "worst_kmh", "bias_kmh"]
+    print(table.reindex(columns=cols).round(2).to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

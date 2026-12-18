@@ -39,8 +39,8 @@ class Clip:
         return pose.camera(self.K, self.dist, self.width, self.height)
 
 
-def railbench_clip(root: Path, scene: str) -> Clip:
-    sc = RailBenchScene(root, scene)
+def railbench_clip(root: Path, scene: str, image_dir: Path | None = None) -> Clip:
+    sc = RailBenchScene(root, scene, image_dir)
     gt = sc.speed_mps()
     v = np.interp(sc.t_s, gt.t_s, gt.speed_mps)
     return Clip(scene, sc.K, sc.dist, sc.width, sc.height, sc.t_s, sc.load_image, v)

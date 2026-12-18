@@ -7,9 +7,11 @@ License: non-commercial research / personal use, no redistribution.
 https://www.mrt.kit.edu/railbench/ego_motion_estimation
 """
 
+import http.client
 import io
 import json
 import struct
+import time
 import urllib.request
 import zipfile
 import zlib
@@ -25,7 +27,7 @@ BASE_URL = "https://www.mrt.kit.edu/railbench_data/odometry/"
 SCENES_URL = BASE_URL + "scenes.zip"
 
 
-def _get(url: str, start: int | None = None, length: int = 0, tries: int = 5) -> bytes:
+def _get(url: str, start: int | None = None, length: int = 0, tries: int = 8) -> bytes:
     headers = {"User-Agent": "python-urllib"}
     if start is not None:
         headers["Range"] = f"bytes={start}-{start + length - 1}"
@@ -40,9 +42,10 @@ def _get(url: str, start: int | None = None, length: int = 0, tries: int = 5) ->
             if start is not None and len(data) != length:
                 raise OSError(f"short read: {len(data)} of {length} bytes")
             return data
-        except OSError:
+        except (OSError, http.client.HTTPException):  # the latter when the server hangs up early
             if k == tries - 1:
                 raise
+            time.sleep(min(2**k, 60))
     raise AssertionError("unreachable")
 
 
@@ -131,9 +134,12 @@ def download_scene(
 
 
 class RailBenchScene:
-    """One RAIL-BENCH Odometry scene: images, intrinsics and (training only) camera poses."""
+    """One RAIL-BENCH Odometry scene: images, intrinsics and (training only) camera poses.
 
-    def __init__(self, root: Path, scene: str):
+    `image_dir` reads the images from another folder, such as a JPEG copy with the same names.
+    """
+
+    def __init__(self, root: Path, scene: str, image_dir: Path | None = None):
         self.root, self.name = Path(root), scene
         meta = pd.read_csv(self.root / "data_overview.csv").set_index("scene").loc[scene]
         intr = json.loads((self.root / "calibration" / meta["intrinsics_file"]).read_text())
@@ -141,7 +147,9 @@ class RailBenchScene:
         self.dist = np.array(intr["distortion_coeffs"], float)
         self.width, self.height = int(intr["width_px"]), int(intr["height_px"])
         # Files are named <frame>_<unix time>.png
-        self.files = sorted((self.root / "scenes" / scene).glob("*.png"), key=self._time)
+        folder = image_dir or self.root / "scenes" / scene
+        files = [p for p in folder.glob("*_*") if p.suffix in (".png", ".jpg")]
+        self.files = sorted(files, key=self._time)
         self.t_s = np.array([self._time(p) for p in self.files])
         gt = self.root / "gt_poses" / "train" / f"{scene}.parquet"
         self.poses = pd.read_parquet(gt) if gt.exists() else None

@@ -22,7 +22,7 @@ from railvo.paths import get_path
 from railvo.pipeline import estimate_speed, rail_masks, railbench_clip
 from railvo.seg.evaluate import load_checkpoint, predict
 from railvo.seg.railsem19 import normalize
-from railvo.viz.report import HERO_SCENE, write_report
+from railvo.viz.report import BENCHMARK_NOTES, HERO_SCENE, write_report
 from railvo.viz.seg_figures import (
     plot_class_share,
     plot_network,
@@ -31,6 +31,7 @@ from railvo.viz.seg_figures import (
     write_split_view,
 )
 from railvo.viz.speed_figures import (
+    plot_benchmark,
     plot_high_speed,
     plot_method,
     plot_results,
@@ -126,7 +127,12 @@ def main() -> None:
     plot_class_share(railsem19, out / "class_share.png")
     summary = pd.DataFrame(rows)
     summary.to_csv(out / "summary.csv", index=False)
-    write_report(out, summary, tables, videos)
+    # The 30-clip test, if scripts/run_benchmark.py has been run
+    bench_csv = get_path("outputs") / "benchmark" / "benchmark.csv"
+    bench = pd.read_csv(bench_csv) if bench_csv.exists() else None
+    if bench is not None:
+        plot_benchmark(bench, BENCHMARK_NOTES, out / "benchmark.png")
+    write_report(out, summary, tables, videos, bench)
     print(f"wrote {out / 'report.html'}")
     if a.readme:
         update_readme_images(out, videos)
