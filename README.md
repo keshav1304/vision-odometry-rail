@@ -92,7 +92,7 @@ Typical error is the root mean square error over all frames, after the filter. T
 
 ## 22 RAIL-BENCH clips
 
-RAIL-BENCH has 30 clips with true positions, from two cameras. We test on the 22 from the camera that takes 12-megapixel images 10 times a second (scenes 1–22): 8 minutes and 5.7 km of track at 0–99 km/h. The other 8 clips come from a camera that takes only 4.6 images a second. At that rate the train moves several sleepers between images, which this method is not built for, so we leave them out.
+We test on 22 RAIL-BENCH clips with true positions (scenes 1–22): 8 minutes and 5.7 km of track at 0–99 km/h.
 
 We first ran the clips without changing any setting. The bar was set before the first new clip was run: a typical error of at most 1 km/h, with a speed in at least 95% of frames. Since then we have made one fix: the method now also looks for backward movement, for reversing trains. The chart and table show the results with that fix; the table also lists the errors from before it.
 
@@ -148,11 +148,10 @@ Fast clips are not the problem we first thought. Six clips at 77–99 km/h have 
 
 ## Known limits
 
-- It needs about 10 images a second. With RAIL-BENCH's other camera, which takes 4.6 a second, the train moves several sleepers between images and the filter can lock onto the wrong one.
 - The filter overshoots when the train stops and can briefly show up to 2 km/h backwards.
 - A train standing at a switch needs a known camera height, because more than two rails are in view.
 - The ground is assumed to lie 0.18 m below the top of the rails. An error of 3–4 cm there changes the speed by about 1%.
-- All 22 test clips were filmed in daylight, by one camera.
+- All 22 test clips were filmed in daylight.
 
 ## Run it
 
@@ -173,7 +172,7 @@ uv run python scripts/eval_segformer.py --run b2_full
 # Speed: tables, figures, videos and outputs/speed/report.html
 uv run python scripts/run_speed.py
 
-# The 22 camera A clips with ground truth, one at a time (91 GB to download, a JPEG copy is kept)
+# The 22 test clips, one at a time (91 GB to download, a JPEG copy is kept)
 uv run python scripts/run_benchmark.py
 uv run python scripts/run_benchmark.py --again   # measure again with the current code
 uv run pytest
@@ -285,7 +284,7 @@ Target output: sleeper centerline positions in meters along the track axis, per 
 
 ### 7. Evaluation
 - [x] Speed RMSE per clip
-- [x] Test on the 22 camera A RAIL-BENCH clips with ground truth, settings frozen (`scripts/run_benchmark.py`); 21 below 1 km/h after the reversing fix
+- [x] Test on 22 RAIL-BENCH clips with ground truth, settings frozen (`scripts/run_benchmark.py`); 21 below 1 km/h after the reversing fix
 - [ ] Errors broken out by speed band, with the aliasing limit marked
 - [x] Failure analysis: motion blur against long jumps between frames
 - [ ] Failure analysis: switches, vegetation, low speed

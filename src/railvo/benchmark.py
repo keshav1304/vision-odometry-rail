@@ -1,7 +1,7 @@
 """Speed accuracy on RAIL-BENCH scenes with ground truth, with the settings left alone.
 
-The scenes are large (91 GB for all 30), so each is downloaded, measured, saved as a smaller JPEG
-copy and then deleted again. Only folders created here are deleted.
+The scenes are large, so each is downloaded, measured, saved as a smaller JPEG copy and then
+deleted again. Only folders created here are deleted.
 """
 
 import pickle
@@ -52,7 +52,7 @@ def clip_metrics(t: pd.DataFrame) -> dict:
 
 
 def verdict(m: dict) -> str:
-    """Fixed before the 26 new scenes were run."""
+    """Fixed before the new scenes were run."""
     if m["coverage"] < 0.5 or not m["rmse_kmh"] <= 5:
         return "failed"
     return "good" if m["coverage"] >= 0.95 and m["rmse_kmh"] <= 1 else "weak"

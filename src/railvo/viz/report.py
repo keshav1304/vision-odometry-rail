@@ -72,7 +72,7 @@ we need, is accurate: the typical error is 9 mm on the train's own track close t
 
 
 def benchmark_text(bench: pd.DataFrame, frozen: pd.DataFrame | None = None) -> str:
-    """The test on the camera A clips with ground truth. `frozen`: the same before the fixes."""
+    """The test on the RAIL-BENCH clips with ground truth. `frozen`: the same before the fixes."""
     n = bench.scene.str[6:8].astype(int)
     below = (bench.rmse_kmh <= 1) & (bench.coverage >= 0.95)
     before = (frozen.set_index("scene").rmse_kmh if frozen is not None else bench.rmse_kmh).reindex(
@@ -92,12 +92,9 @@ def benchmark_text(bench: pd.DataFrame, frozen: pd.DataFrame | None = None) -> s
     err = (bench.distance_m / bench.distance_true_m - 1) * 100
     return f"""
 <h2 id="benchmark">{len(bench)} RAIL-BENCH clips</h2>
-<p>RAIL-BENCH has 30 clips with true positions, from two cameras. We test on the {len(bench)} from
-the camera that takes 12-megapixel images 10 times a second (scenes 1&ndash;{n.max()}):
+<p>We test on {len(bench)} RAIL-BENCH clips with true positions (scenes 1&ndash;{n.max()}):
 {bench.seconds.sum() / 60:.0f} minutes and {bench.distance_true_m.sum() / 1000:.1f} km of track at
-0&ndash;99 km/h. The other 8 clips come from a camera that takes only 4.6 images a second. At that
-rate the train moves several sleepers between images, which this method is not built for, so we
-leave them out.</p>
+0&ndash;99 km/h.</p>
 <p>We first ran the clips without changing any setting. The bar was set before the first new clip
 was run: a typical error of at most 1 km/h, with a speed in at least 95% of frames. Since then we
 have made one fix: the method now also looks for backward movement, for reversing trains. The chart

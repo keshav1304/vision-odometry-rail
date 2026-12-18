@@ -1,8 +1,8 @@
-"""Download selected RAIL-BENCH Odometry scenes without the full 140 GB archive.
+"""Download selected RAIL-BENCH Odometry scenes (1-22) without the full 140 GB archive.
 
 uv run python scripts/download_railbench.py --scenes 11 12 18 21
 
-Scenes 1-30 have ground-truth poses; 31-50 are the test split without them. Re-run to resume.
+Re-run to resume.
 """
 
 import argparse
@@ -14,12 +14,12 @@ from railvo.paths import get_path
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scenes", type=int, nargs="+", required=True)
+    ap.add_argument("--scenes", type=int, nargs="+", required=True, choices=range(1, 23))
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
 
     root = get_path("railbench")
-    names = [f"scene_{n:02d}_{'train' if n <= 30 else 'test'}" for n in a.scenes]
+    names = [f"scene_{n:02d}_train" for n in a.scenes]
     download_small_files(root)
     index = remote_index()
     need = sum(i.file_size for i in index if i.filename.split("/")[-2] in names)

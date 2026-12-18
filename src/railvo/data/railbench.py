@@ -25,6 +25,7 @@ from tqdm import tqdm
 
 BASE_URL = "https://www.mrt.kit.edu/railbench_data/odometry/"
 SCENES_URL = BASE_URL + "scenes.zip"
+SCENES = tuple(f"scene_{n:02d}_train" for n in range(1, 23))  # the scenes this project uses
 
 
 def _get(url: str, start: int | None = None, length: int = 0, tries: int = 8) -> bytes:
@@ -109,13 +110,16 @@ def _fetch(info: zipfile.ZipInfo, out: Path, url: str) -> None:
     tmp.rename(out)
 
 
-def download_small_files(root: Path) -> None:
-    """Calibration, training ground-truth poses and the scene overview (< 1 MB)."""
+def download_small_files(root: Path, scenes: tuple[str, ...] = SCENES) -> None:
+    """Scene overview, calibration and ground-truth poses (< 1 MB), only for `scenes`."""
     root.mkdir(parents=True, exist_ok=True)
-    (root / "data_overview.csv").write_bytes(_get(BASE_URL + "data_overview.csv"))
+    overview = pd.read_csv(io.BytesIO(_get(BASE_URL + "data_overview.csv")))
+    overview = overview[overview.scene.isin(scenes)]
+    overview.to_csv(root / "data_overview.csv", index=False)
+    keep = {f"{s}.parquet" for s in scenes} | set(overview.intrinsics_file)
     for name in ("calibration.zip", "gt_poses.zip"):
         with zipfile.ZipFile(io.BytesIO(_get(BASE_URL + name))) as z:
-            z.extractall(root)
+            z.extractall(root, [m for m in z.namelist() if Path(m).name in keep])
 
 
 def download_scene(

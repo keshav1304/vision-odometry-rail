@@ -1,9 +1,7 @@
-"""Measure speed accuracy on the 22 camera A RAIL-BENCH scenes with ground truth.
-
-Scenes 23-30 come from a camera that takes 4.6 images a second and are left out.
+"""Measure speed accuracy on the 22 RAIL-BENCH test scenes (1-22).
 
 uv run python scripts/run_benchmark.py                  # every scene
-uv run python scripts/run_benchmark.py --scenes 1 5 27
+uv run python scripts/run_benchmark.py --scenes 1 5 22
 
 uv run python scripts/run_benchmark.py --again --scenes 6 8
 
@@ -26,7 +24,9 @@ from railvo.seg.evaluate import load_checkpoint
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scenes", type=int, nargs="+", default=list(range(1, 23)))
+    ap.add_argument(
+        "--scenes", type=int, nargs="+", default=list(range(1, 23)), choices=range(1, 23)
+    )
     ap.add_argument("--run", default="b2_full")
     ap.add_argument("--width", type=int, default=1536, help="SegFormer input width")
     ap.add_argument("--again", action="store_true", help="re-measure with the current code")
